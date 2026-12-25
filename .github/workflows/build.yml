@@ -1,5 +1,7 @@
 name: build-apk
 on: [push, workflow_dispatch]
+permissions:
+  contents: write
 jobs:
   apk:
     runs-on: ubuntu-latest
@@ -8,28 +10,15 @@ jobs:
       - run: |
           unzip -o SaudiMaps.zip
           unzip -o SaudiMaps-update.zip
+          unzip -o SaudiMaps-v3.zip
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: '17' }
       - uses: actions/setup-go@v5
         with: { go-version: stable, cache: false }
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: '8.9' }
-      - name: Map files
-        run: |
-          cd app/src/main/assets
-          N=https://cdn.jsdelivr.net/npm
-          curl -fLo maplibre-gl.js $N/maplibre-gl@5.6.0/dist/maplibre-gl.js
-          curl -fLo maplibre-gl.css $N/maplibre-gl@5.6.0/dist/maplibre-gl.css
-          curl -fLo pmtiles.js $N/pmtiles@4.3.0/dist/pmtiles.js
-          curl -fLo rtl.js $N/@mapbox/mapbox-gl-rtl-text@0.3.0/dist/mapbox-gl-rtl-text.js
-          mkdir -p fonts/f
-          F=https://raw.githubusercontent.com/protomaps/basemaps-assets/main/fonts/Noto%20Sans%20Regular
-          for r in 0-255 256-511 1536-1791 1792-2047 8192-8447 64256-64511 64512-64767 64768-65023 65024-65279; do
-            curl -fLo fonts/f/$r.pbf $F/$r.pbf
-          done
-          go install github.com/protomaps/go-pmtiles@latest
-          DAY=$(date -u -d '2 days ago' +%Y%m%d)
-          $(go env GOPATH)/bin/go-pmtiles extract https://build.protomaps.com/$DAY.pmtiles city.pmtiles --bbox=50.17,26.25,50.24,26.33
-      - run: gradle assembleDebug
+      - run: bash build.sh
+        env:
+          GH_TOKEN: ${{ github.token }}
       - uses: actions/upload-artifact@v4
         with: { name: SaudiMaps-apk, path: app/build/outputs/apk/debug/app-debug.apk }
